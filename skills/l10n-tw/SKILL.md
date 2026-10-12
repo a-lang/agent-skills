@@ -247,6 +247,7 @@ uv run python3 -c "import polib"   # 確認成功後再繼續
 | 生成 PO | `po_gen.py`（translation 檔 → PO） | 不需生成，直接編輯 |
 | 驗證 PO | `po_verify.py {pot}.pot {output.po}` + `msgfmt -cv` | 同左；無 POT 時先 `po_to_pot.py` 萃取 |
 | 對齊檢查 | `po_align_check.py {pot}.pot {output.po}` | 同左 |
+| 殘留稽核 | `po_residue_check.py {output.po}` | 同左 |
 | 回歸測試 | `regression_test.py --root` | 不涵蓋（已知限制，見情境 D） |
 | 佔位符／空格標點抽查 | 人工抽查（見品質自檢清單） | 同左 |
 
@@ -357,7 +358,25 @@ uv run python3 skills/l10n-tw/scripts/po_align_check.py \
 **完成標準**：退出碼 0。退出碼 1 時依報告逐條調整補空格數（見
 `references/l10n-tw-guide.md` 3.11），重新生成後再驗證直至 0。
 
-### 5. 回歸測試（修改腳本後必跑）
+### 5. 殘留稽核
+
+`po_residue_check.py` 抓出「看似已翻譯、實則未譯」的殘留：`[C]` 簡體字殘留為**硬性
+FAIL**；`[A]`（msgstr 逐字照抄）與 `[B]`（msgstr 無 CJK）**預設僅報告**，須逐條人工判定
+並於證據標記；`--strict` 時 `[A]`／`[B]` 亦計 FAIL。
+
+```bash
+uv run python3 skills/l10n-tw/scripts/po_residue_check.py {path/to/output.po}
+```
+
+- `[A]` 命中大量屬正常（作者名、識別字、指令範例、正則等本就 `msgstr == msgid`），
+  逐條判定為「本就不可譯」即可；真幽靈（該譯而未譯）須修正後重新生成。
+- `[B]` 無 CJK 者可能為合法技術名／縮寫，逐條判定。
+- 專案留痕檔 `--whitelist {potstem}-residue-whitelist.txt`：每行一條已判定合法的精確
+  msgid，命中計入 `[K]` 不再重列。
+
+**完成標準**：`[C]` 為 0（`RESULT: PASS`）；`[A]`／`[B]` 逐條人工判定並於證據載明。
+
+### 6. 回歸測試（修改腳本後必跑）
 
 **前置檢查**：先確認 polib 已安裝（缺少時所有專案會全數 FAIL）：
 
@@ -387,6 +406,7 @@ uv run python3 skills/l10n-tw/scripts/regression_test.py --root {projects-dir}
 | `po_gen.py`             | 生成 PO    | `template.pot` + `{potstem}-translations.py` | `zh_TW.po`             |
 | `po_verify.py`          | 驗證 PO    | `template.pot` + `zh_TW.po`        | 報告 + exit code         |
 | `po_align_check.py`     | CLI 對齊檢查 | `template.pot` + `zh_TW.po`        | 報告 + exit code         |
+| `po_residue_check.py`   | 殘留稽核     | `zh_TW.po`                          | 報告 + exit code         |
 | `po_preflight.py`       | 來源檔預檢    | 來源 `.pot`／`.po`                    | 報告 + exit code         |
 | `po_to_pot.py`          | 萃取 POT   | 任意 PO                              | 無翻譯的 POT               |
 | `po_to_translations.py` | 抽出舊譯文    | 繁體中文 PO                            | `{potstem}-translations.py` |
@@ -427,7 +447,12 @@ uv run python3 skills/l10n-tw/scripts/apply_translations.py \
    ```bash
    uv run python3 skills/l10n-tw/scripts/po_align_check.py {path/to/project.pot} {path/to/output.po}
    ```
-5. **品質自檢清單**（見下方）逐項檢查。
+5. **殘留稽核**（假翻譯／簡體殘留）：
+   ```bash
+   uv run python3 skills/l10n-tw/scripts/po_residue_check.py {path/to/output.po}
+   ```
+   `[C]` 須為 0；`[A]`／`[B]` 逐條人工判定並於證據載明。
+6. **品質自檢清單**（見下方）逐項檢查。
 
 注意：此路徑不產出 translations 檔，因此 `regression_test.py` 不會涵蓋這些專案——
 這是**已知限制**，不是省略其他檢查的理由。
@@ -494,7 +519,7 @@ uv run python3 skills/l10n-tw/scripts/apply_translations.py \
 
 ### Phase 3 — 生成與驗證
 
-7. 執行「通用驗證步驟」：用語修正 → `po_gen.py` → `po_verify.py` + `msgfmt` → `po_align_check.py`（`regression_test.py` 僅在技能腳本有修改時才執行）
+7. 執行「通用驗證步驟」：用語修正 → `po_gen.py` → `po_verify.py` + `msgfmt` → `po_align_check.py` → `po_residue_check.py`（`regression_test.py` 僅在技能腳本有修改時才執行）
   - `msgfmt` 驗證用參數：`-o /dev/null`，避免產生暫存檔 `messages.mo`
   - **完成標準：** `po_verify.py` 與 `msgfmt` 皆退出碼 0；技能腳本有修改時，回歸測試所有專案 `[OK]`
 
@@ -507,10 +532,11 @@ uv run python3 skills/l10n-tw/scripts/apply_translations.py \
 - [ ] **佔位符抽查**：`%s`／`%d`／`%1` 等變數與 msgid 數量一致；位置式 `%N$letter` 的 `N` 對應 msgid 第 N 個參數且型別（letter）不變，語序可調（詳見 `references/l10n-tw-guide.md` §3.4，`po_verify.py` 會自動檢查格式旗標條目）
 - [ ] **排版抽查**：中英／中數間半形空格、全形標點、快捷鍵格式符合 `references/l10n-tw-guide.md` 3.1–3.3（抽查新翻譯，不限全部條目）
 - [ ] **CLI 對齊檢查**：`po_align_check.py` 退出碼 0（適用含 CLI 求助文字的專案；無求助文字時印「無 CLI 求助對齊行」即視為通過）
+- [ ] **殘留稽核**：`po_residue_check.py` 輸出 `RESULT: PASS`（`[C]=0`）；`[A]`／`[B]` 命中已逐條人工判定並附證據
 - [ ] **TP 檔頭檢查**：來源為 Translation Project 平台專案時，依 `references/translation-project.md`「TP 品質驗收清單」逐項勾選（非 TP 專案免勾）
 - [ ] **EOF／格式檢查**：產出 PO 以恰好一個換行結尾、無尾端空白（證據：`po_verify.py`／`po_preflight.py` 的檢查輸出，違反時退出碼非零）
 
-**完成標準：** 八項全部勾選並附輸出證據。任一項因工具限制無法自動執行時，必須改以人工檢查並在證據中載明方式——**不得以「工具只吃 translations.py」或「無 POT」為由跳過**（無 POT 時用 `po_to_pot.py` 萃取；工具真的不可用才允許人工替代）。
+**完成標準：** 九項全部勾選並附輸出證據。任一項因工具限制無法自動執行時，必須改以人工檢查並在證據中載明方式——**不得以「工具只吃 translations.py」或「無 POT」為由跳過**（無 POT 時用 `po_to_pot.py` 萃取；工具真的不可用才允許人工替代）。
 
 ### Phase 4 — 交付（事先詢問）
 
@@ -559,4 +585,5 @@ uv run python3 skills/l10n-tw/scripts/apply_translations.py \
 11. **`split('\n')` 幻影尾元素** — 以換行結尾的輸入經 `text.split('\n')` 會多出 `''` 尾元素，join 重建後檔尾變雙換行。任何以「讀入 → 逐行處理 → 重建」為模式的腳本，輸出前必須過 `po_gen.normalize_eof()`（恰好一個 `\n`）；此類缺陷 `msgfmt`／條目級檢查看不見，須靠 `po_verify.py`／`po_preflight.py` 的 EOF 檢查攔截
 12. **`line` 譯為「列」而非「行」** — 指令套件的設定檔解析錯誤訊息（`line %d`、`%d lines`）中，line 依社群慣例譯為「列」（直行橫列）。`fix_terminology.py` 的 `對應「line」「lines」留意「行」` 錨定規則會掃描回報，但「行」也可能出現在合法複詞（換行、執行、行為、行號）中，須依 msgid 語境人工判定，不得一律機械替換
 13. **CLI 求助文字對齊** — 翻譯含 CJK 後選項寬度改變，補空格須依**顯示寬度**（CJK=2 欄）重算使說明欄位與原文一致；`po_align_check.py` 偵測偏移。譯文換行結構與原文不同（如合併續行）時檢查器會跳過該行——此時人工確認對齊即可。Tab 對齊的專案由 Tab 本身保證，檢查器自動跳過
+14. **msgstr 非空但逐字照抄，`msgfmt`／`po_verify.py` 仍統計為已翻譯** — gettext 的「已翻譯」判定只看 msgstr 非空，照抄英文（`[A]`）或簡體殘留（`[C]`）都不會出現在未翻譯清單。以 `po_residue_check.py` 稽核：`[C]` 簡體殘留為硬性 FAIL，`[A]`／`[B]` 逐條人工判定
 

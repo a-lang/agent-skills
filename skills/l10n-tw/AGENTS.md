@@ -38,10 +38,14 @@ uv run python3 scripts/merge_batches.py {batch1.json} {batch2.json} ... -o {pots
 # 英文錨定：`對應「anchor」` 前的標記只在 msgid 命中錨定詞（詞界、大小寫不敏感）時作用，
 # 如 對應「line」「lines」留意「行」（line 語境應譯「列」，合法複詞如換行保留）
 uv run python3 scripts/fix_terminology.py {path/to/translations.py_or_po}
+
+# 翻譯殘留稽核（[C] 簡體殘留為硬性 FAIL；[A] 逐字照抄／[B] 無 CJK 預設僅報告，--strict 才 FAIL）
+uv run python3 scripts/po_residue_check.py {path/to/output.po}
 ```
 
 - `po_verify.py`：退出碼 0 = 沒問題，1 = 有問題
 - `po_preflight.py`：退出碼 0 = 來源檔乾淨，1 = 發現問題（軟停止，回報使用者決定修正或繼續）
+- `po_residue_check.py`：退出碼 0 = PASS，1 = FAIL（預設見 [C]，`--strict` 含 [A]／[B]），2 = 參數錯誤
 - `po_gen.py` 接受 `.py`（匯出 `TRANSLATIONS` dict）或 `.json`（透過 `-j`）作為翻譯來源
 - 腳本使用 `python3`，無需手動啟用 venv —— `uv run` 自動處理
 - 回歸測試自動探索 (POT, translations 檔) 專案對：一律 `{potstem}-translations.py`；既有以預設 `translations.py` 命名的專案仍向後相容（單一未配對 POT 的目錄會回退使用）
@@ -54,7 +58,7 @@ uv run python3 scripts/fix_terminology.py {path/to/translations.py_or_po}
 
 ## 閘門（審查點）——依 SKILL.md
 
-- **品質自檢 GATE**：進入交付前，必須完成 SKILL.md「交付前品質自檢清單」八項（用語掃描／完整性／格式合法／佔位符／排版抽查／CLI 對齊檢查／TP 檔頭檢查（限 TP 專案）／EOF 格式）並**展示輸出證據**；工具不適用時不得跳過，改用替代方式（如 `po_to_pot.py` 萃取 POT 後仍跑 `po_verify.py`）
+- **品質自檢 GATE**：進入交付前，必須完成 SKILL.md「交付前品質自檢清單」九項（用語掃描／完整性／格式合法／佔位符／排版抽查／CLI 對齊檢查／殘留稽核／TP 檔頭檢查（限 TP 專案）／EOF 格式）並**展示輸出證據**；工具不適用時不得跳過，改用替代方式（如 `po_to_pot.py` 萃取 POT 後仍跑 `po_verify.py`）
 - **TP 專案**：來源為 Translation Project 平台專案時，品質驗收依 `references/translation-project.md`（檔頭註解 TP 樣板、`--team "Chinese (traditional) <zh-l10n@lists.slat.org>"`、CLI 對齊檢查、translators.html 注意事項）
 - 以下四項操作在執行前都需要使用者確認：
 1. 翻譯計畫（來源格式／條數／情境流程／既有翻譯去留／提交方式／翻譯者身份）

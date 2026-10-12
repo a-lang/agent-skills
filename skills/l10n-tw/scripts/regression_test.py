@@ -283,6 +283,22 @@ def main():
             results.append((project_dir.name, "FAIL", "po_align_check.py reported alignment issues"))
             continue
 
+        # Residue audit (translation residue: [C] simplified residue fails by default;
+        # [A]/[B] are report-only unless --strict, so the default gate only fails on [C]).
+        residue_cmd = [
+            sys.executable,
+            str(SCRIPTS / "po_residue_check.py"),
+            str(gen_po),
+        ]
+        residue_wl = project_dir / f"{pot_file.stem}-residue-whitelist.txt"
+        if residue_wl.exists():
+            residue_cmd += ["--whitelist", str(residue_wl)]
+        r = run(residue_cmd)
+        if r.returncode != 0:
+            print(r.stdout[-1500:])
+            results.append((project_dir.name, "FAIL", "po_residue_check.py reported residue"))
+            continue
+
         # Compare msgstr content
         try:
             committed_trans = parse_po_translations(committed)
