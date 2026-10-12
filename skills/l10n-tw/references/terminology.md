@@ -43,6 +43,7 @@
 | Bandwidth | 頻寬 | 不翻「帶寬」 |
 | Base Station | 基地台 | 不翻「基站」、亦作：基地站、通訊工程術語 |
 | Baseband processor | 基頻處理器 | 不翻「基帶」 |
+| Bastion Host | 堡壘主機 | 亦作：防禦主機 |
 | behaviour | 行為 |  |
 | Binary | 二進位 | 「進位制」在台灣簡稱「進位」，在中國簡稱「进制」 |
 | Binary Search | 二元搜尋 | 不翻「二分查找/二分搜索」 |
