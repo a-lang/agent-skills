@@ -4,7 +4,7 @@ description: 將開源專案的 PO/POT 翻譯並驗證成正體中文（zh-TW）
 compatibility: Requires uv (with polib), gettext (msgfmt), git, and optionally the gh CLI; needs network access for git operations.
 metadata:
   author: l10n-tw
-  version: "2.9"
+  version: "2.10"
   hermes:
     tags:
       - l10n
@@ -586,4 +586,12 @@ uv run python3 skills/l10n-tw/scripts/apply_translations.py \
 12. **`line` 譯為「列」而非「行」** — 指令套件的設定檔解析錯誤訊息（`line %d`、`%d lines`）中，line 依社群慣例譯為「列」（直行橫列）。`fix_terminology.py` 的 `對應「line」「lines」留意「行」` 錨定規則會掃描回報，但「行」也可能出現在合法複詞（換行、執行、行為、行號）中，須依 msgid 語境人工判定，不得一律機械替換
 13. **CLI 求助文字對齊** — 翻譯含 CJK 後選項寬度改變，補空格須依**顯示寬度**（CJK=2 欄）重算使說明欄位與原文一致；`po_align_check.py` 偵測偏移。譯文換行結構與原文不同（如合併續行）時檢查器會跳過該行——此時人工確認對齊即可。Tab 對齊的專案由 Tab 本身保證，檢查器自動跳過
 14. **msgstr 非空但逐字照抄，`msgfmt`／`po_verify.py` 仍統計為已翻譯** — gettext 的「已翻譯」判定只看 msgstr 非空，照抄英文（`[A]`）或簡體殘留（`[C]`）都不會出現在未翻譯清單。以 `po_residue_check.py` 稽核：`[C]` 簡體殘留為硬性 FAIL，`[A]`／`[B]` 逐條人工判定
+
+15. **提交前工作目錄必須乾淨** — `git status` 應僅顯示預期交付物（po、LINGUAS）。若出現 `AGENTS.md` 被刪除、`XXXX.md` 之類的誤重命名副本、或 `messages.mo` 編譯產物，先還原／刪除再繼續提交；這類雜訊會隨 MR 送入上游並引發 reviewer/CI 追問
+
+16. **MR 統計數字必須對 msgfmt 輸出驗證** — 「msgids」計數可能含檔頭（off by one）；MR 中的 translated/fuzzy/untranslated 與 msgid 總數應與 `msgfmt --statistics` 輸出一致，並明註是否含 header，避免被 reviewer 追問
+
+17. **上游 MR 模板與 commit-message 檢查** — 上游若有 MR 模板（如 NetworkManager `.gitlab/merge_request_templates/Default.md`），依模板標題（`## Summary`／`## Purpose`／`## How was AI used in this MR`／`## Checklist`）填寫，並逐項勾選（unit tests、NEWS 條目等）；commit message 受 `check-commit-message.sh` 等腳本審查，AI 生成的 contributor communication 不得帶上 AGENTS.md 要求的 canary 標記（CI 會拒絕），AI 協助仍須在 MR 中如實揭露
+
+18. **翻譯更新通常不需 NEWS 條目** — 但須依上游慣例確認（查 git log 是否有先前的 po commit 觸動 NEWS）；不確定時在 MR 中明註「No NEWS entry expected (translation update)」並說明理由
 
